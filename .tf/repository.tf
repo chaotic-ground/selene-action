@@ -17,8 +17,6 @@ resource "github_repository" "this" {
   has_issues                  = true
   has_projects                = false
   has_wiki                    = false
-  merge_commit_message        = "PR_BODY"
-  merge_commit_title          = "PR_TITLE"
   name                        = "selene-action"
   squash_merge_commit_message = "PR_BODY"
   squash_merge_commit_title   = "PR_TITLE"
