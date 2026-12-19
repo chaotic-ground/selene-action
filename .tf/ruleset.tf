@@ -48,7 +48,7 @@ resource "github_repository_ruleset" "default" {
       required_review_thread_resolution = false
     }
 
-    # Required: both title checks
+    # Required: every lint job and both title checks
     # (integration_id 15368 = GitHub Actions app).
     required_status_checks {
       do_not_enforce_on_create             = false
@@ -56,8 +56,14 @@ resource "github_repository_ruleset" "default" {
 
       dynamic "required_check" {
         for_each = [
+          "actionlint",
+          "no-long-comments",
           "repository-only",
+          "rumdl",
           "semantic-pull-request",
+          "typos",
+          "yamllint",
+          "zizmor",
         ]
         content {
           context        = required_check.value
