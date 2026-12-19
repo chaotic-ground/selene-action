@@ -51,7 +51,13 @@ runs:
         mkdir -p "$dir"
         curl -fsSL --retry 3 -o "$dir/selene.zip" \
           "https://github.com/Kampfkarren/selene/releases/download/$version/selene-$version-$asset.zip"
-        unzip -oq "$dir/selene.zip" -d "$dir" && chmod +x "$dir"/selene*
+        # Windows runners carry 7-Zip but not unzip.
+        if command -v unzip >/dev/null; then
+          unzip -oq "$dir/selene.zip" -d "$dir"
+        else
+          7z x -y -bso0 -o"$dir" "$dir/selene.zip"
+        fi
+        chmod +x "$dir"/selene*
         echo "$dir" >> "$GITHUB_PATH"
         echo "version=$version" >> "$GITHUB_OUTPUT"
 
