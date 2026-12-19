@@ -1,0 +1,136 @@
+---
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions: {}
+
+# Cancel superseded runs; pushes to main are left to finish, keeping a result per merged commit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+env:
+  # A fixed version for the checksum job, apart from .tool-versions, which updatecli moves.
+  CHECKSUM_VERSION: "0.33.0"
+  # sha256 of selene-0.33.0-linux.zip.
+  CHECKSUM_LINUX: "713a9c35758e51ca008a00f6fdc2bdfe36504a04212f06e63013fa5a6fe41168"
+
+jobs:
+  # With no version input, the selene line of this repository's own .tool-versions decides.
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - id: selene
+        uses: ./
+        with:
+          args: ""
+      - shell: bash
+        env:
+          RESOLVED: ${{ steps.selene.outputs.version }}
+        run: |
+          want=$(awk '$1 == "selene" { print $2 }' .tool-versions)
+          got=$(selene --version)
+          echo "$got"
+          if [ "$RESOLVED" != "$want" ] || [ "$got" != "selene $want" ]; then
+            echo "::error::.tool-versions pins $want, but $RESOLVED was installed ($got)"
+            exit 1
+          fi
+
+  # Each runner family ships a different bash and jq, so the script runs on all three.
+  script:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - shell: bash
+        run: ./test/selene-test.sh
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      # .tool-versions in working-directory wins over the one at the root.
+      - id: pinned
+        uses: ./
+        with:
+          working-directory: test/fixtures/pinned
+          args: ""
+      - shell: bash
+        env:
+          RESOLVED: ${{ steps.pinned.outputs.version }}
+        run: |
+          if [ "$RESOLVED" != 0.32.0 ]; then
+            echo "::error::test/fixtures/pinned pins 0.32.0, but $RESOLVED was installed"
+            exit 1
+          fi
+
+      - uses: ./
+        with:
+          working-directory: test/fixtures/clean
+          version: latest
+
+      # Lint errors must fail the step, with annotations and without.
+      - id: dirty
+        continue-on-error: true
+        uses: ./
+        with:
+          working-directory: test/fixtures/dirty
+      - id: dirty-plain
+        continue-on-error: true
+        uses: ./
+        with:
+          working-directory: test/fixtures/dirty
+          annotate: "false"
+      - if: steps.dirty.outcome != 'failure' || steps.dirty-plain.outcome != 'failure'
+        shell: bash
+        run: |
+          echo "::error::selene found an error in test/fixtures/dirty, but the action passed"
+          exit 1
+
+  # A matching checksum must install, and a wrong one must stop the install.
+  checksum:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        with:
+          version: ${{ env.CHECKSUM_VERSION }}
+          sha256: ${{ env.CHECKSUM_LINUX }}
+          args: ""
+      - id: wrong
+        continue-on-error: true
+        uses: ./
+        with:
+          version: ${{ env.CHECKSUM_VERSION }}
+          sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+          args: ""
+      - if: steps.wrong.outcome != 'failure'
+        shell: bash
+        run: |
+          echo "::error::a mismatched sha256 was accepted"
+          exit 1

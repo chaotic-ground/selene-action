@@ -1,0 +1,161 @@
+---
+name: selene
+description: Lint Lua with selene, at the version the project pins in .tool-versions.
+branding:
+  icon: check-circle
+  color: blue
+
+inputs:
+  version:
+    description: >-
+      Version of selene to install (e.g. "0.33.0"), or "latest". Leave it unset to take the
+      selene line of .tool-versions in working-directory, and the latest release when it has none.
+    required: false
+    default: ""
+  args:
+    description: >-
+      Arguments passed to selene, split on whitespace. Set it to an empty string to only install
+      selene and put it on PATH for later steps.
+    required: false
+    default: "."
+  working-directory:
+    description: >-
+      Directory .tool-versions is read from and selene runs in. Defaults to the workspace.
+    required: false
+    default: ""
+  annotate:
+    description: >-
+      Report each diagnostic as an annotation on the changed line. Runs selene with
+      --display-style=Json2, so leave it on unless args sets a display style of its own.
+    required: false
+    default: "true"
+  sha256:
+    description: >-
+      Expected sha256 of the release zip, verified before selene is installed. Checked only when
+      set; the value differs per version and per platform.
+    required: false
+    default: ""
+
+outputs:
+  version:
+    description: The version that was installed, with "latest" resolved.
+    value: ${{ steps.resolve.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    - id: resolve
+      shell: bash
+      env:
+        OS: ${{ runner.os }}
+        ARCH: ${{ runner.arch }}
+        VERSION: ${{ inputs.version }}
+        WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        SHA256: ${{ inputs.sha256 }}
+      run: |
+        # selene publishes x86-64 Linux and Windows builds and an arm64 macOS build, nothing else.
+        case "$OS/$ARCH" in
+          Linux/X64) asset=linux; binary=selene ;;
+          macOS/ARM64) asset=macos; binary=selene ;;
+          Windows/X64) asset=windows; binary=selene.exe ;;
+          *) echo "::error::selene publishes no build for $OS on $ARCH"; exit 1 ;;
+        esac
+
+        action_path=$GITHUB_ACTION_PATH
+        if [ "$OS" = Windows ]; then action_path=$(cygpath -u "$GITHUB_ACTION_PATH"); fi
+
+        root=${WORKING_DIRECTORY:-.}
+        if [ ! -d "$root" ]; then
+          echo "::error::working-directory \"$root\" does not exist"
+          exit 1
+        fi
+
+        spec=$VERSION
+        if [ -z "$spec" ]; then
+          spec=$(bash "$action_path/bin/selene.sh" detect "$root")
+          if [ -n "$spec" ]; then echo "$root/.tool-versions asks for selene $spec"; fi
+        fi
+        version=$(bash "$action_path/bin/selene.sh" resolve "$spec")
+        if [ -z "$version" ]; then
+          echo "::error::could not resolve selene version \"${spec:-latest}\""
+          exit 1
+        fi
+        echo "installing selene $version"
+
+        # One directory per pin, so a later step never reuses a binary checked against another sum.
+        dir="$RUNNER_TEMP/selene-action/$version/${SHA256:-unpinned}"
+        native=$dir
+        if [ "$OS" = Windows ]; then native=$(cygpath -w "$dir"); fi
+        {
+          echo "version=$version"
+          echo "asset=$asset"
+          echo "binary=$binary"
+          echo "dir=$dir"
+          echo "native-dir=$native"
+          echo "action-path=$action_path"
+        } >> "$GITHUB_OUTPUT"
+
+    # The zip comes from the release CDN, not the REST API, so no token or quota is involved.
+    - shell: bash
+      env:
+        VERSION: ${{ steps.resolve.outputs.version }}
+        ASSET: ${{ steps.resolve.outputs.asset }}
+        BINARY: ${{ steps.resolve.outputs.binary }}
+        DIR: ${{ steps.resolve.outputs.dir }}
+        NATIVE_DIR: ${{ steps.resolve.outputs.native-dir }}
+        SHA256: ${{ inputs.sha256 }}
+      run: |  # zizmor: ignore[github-env]
+        if [ -x "$DIR/$BINARY" ]; then
+          echo "selene $VERSION is already installed in $DIR"
+        else
+          url="https://github.com/Kampfkarren/selene/releases/download/$VERSION/selene-$VERSION-$ASSET.zip"
+          tmp=$(mktemp -d)
+          curl -fsSL --retry 3 -o "$tmp/selene.zip" "$url"
+          if [ -n "$SHA256" ]; then
+            # macOS runners ship shasum, not GNU sha256sum.
+            if command -v sha256sum >/dev/null 2>&1; then
+              echo "$SHA256  $tmp/selene.zip" | sha256sum -c -
+            else
+              echo "$SHA256  $tmp/selene.zip" | shasum -a 256 -c -
+            fi
+          fi
+          if command -v unzip >/dev/null 2>&1; then
+            unzip -q "$tmp/selene.zip" -d "$tmp"
+          else
+            7z x -bso0 -bsp0 -o"$tmp" "$tmp/selene.zip"
+          fi
+          mkdir -p "$DIR"
+          mv "$tmp/$BINARY" "$DIR/$BINARY"
+          chmod +x "$DIR/$BINARY"
+        fi
+        echo "$NATIVE_DIR" >> "$GITHUB_PATH"
+
+    - if: inputs.args != ''
+      shell: bash
+      working-directory: ${{ inputs.working-directory || '.' }}
+      env:
+        ARGS: ${{ inputs.args }}
+        ANNOTATE: ${{ inputs.annotate }}
+        WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        ACTION_PATH: ${{ steps.resolve.outputs.action-path }}
+      run: |
+        # Split args on whitespace without letting the shell expand globs; selene does its own.
+        set -f
+        # shellcheck disable=SC2086
+        set -- $ARGS
+        set +f
+        if [ "$ANNOTATE" != true ]; then
+          exec selene "$@"
+        fi
+
+        prefix=${WORKING_DIRECTORY%/}
+        case "$prefix" in "" | .) prefix="" ;; *) prefix="${prefix#./}/" ;; esac
+        out=$(mktemp)
+        status=0
+        selene --display-style=Json2 "$@" > "$out" || status=$?
+        bash "$ACTION_PATH/bin/selene.sh" annotate "$prefix" < "$out"
+        jq -r 'select(.type == "Summary")
+          | "selene: \(.errors) errors, \(.warnings) warnings, \(.parse_errors) parse errors"' "$out"
+        # Anything selene printed that is not JSON, such as a config error, still has to be seen.
+        grep -v '^{' "$out" || true
+        exit "$status"
