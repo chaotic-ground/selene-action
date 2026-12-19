@@ -57,6 +57,9 @@ resource "github_repository_ruleset" "default" {
       dynamic "required_check" {
         for_each = [
           "actionlint",
+          "install (macos-latest)",
+          "install (ubuntu-latest)",
+          "install (windows-latest)",
           "no-long-comments",
           "repository-only",
           "rumdl",
