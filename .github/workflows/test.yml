@@ -42,6 +42,16 @@ jobs:
             exit 1
           fi
 
+      # .tool-versions in working-directory wins over the one at the root.
+      - id: pinned
+        uses: $/
+        with:
+          working-directory: test/fixtures/pinned
+          args: ""
+      - if: steps.pinned.outputs.version != '0.32.0'
+        shell: bash
+        run: echo "::error::test/fixtures/pinned pins 0.32.0" && exit 1
+
   lint:
     strategy:
       fail-fast: false
@@ -53,16 +63,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-
-      # .tool-versions in working-directory wins over the one at the root.
-      - id: pinned
-        uses: $/
-        with:
-          working-directory: test/fixtures/pinned
-          args: ""
-      - if: steps.pinned.outputs.version != '0.32.0'
-        shell: bash
-        run: echo "::error::test/fixtures/pinned pins 0.32.0" && exit 1
 
       - uses: $/
         with:
