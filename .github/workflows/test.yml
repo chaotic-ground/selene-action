@@ -33,7 +33,7 @@ jobs:
         with:
           persist-credentials: false
       - id: selene
-        uses: ./
+        uses: $/
         with:
           args: ""
       - shell: bash
@@ -73,7 +73,7 @@ jobs:
 
       # .tool-versions in working-directory wins over the one at the root.
       - id: pinned
-        uses: ./
+        uses: $/
         with:
           working-directory: test/fixtures/pinned
           args: ""
@@ -86,7 +86,7 @@ jobs:
             exit 1
           fi
 
-      - uses: ./
+      - uses: $/
         with:
           working-directory: test/fixtures/clean
           version: latest
@@ -94,12 +94,12 @@ jobs:
       # Lint errors must fail the step, with annotations and without.
       - id: dirty
         continue-on-error: true
-        uses: ./
+        uses: $/
         with:
           working-directory: test/fixtures/dirty
       - id: dirty-plain
         continue-on-error: true
-        uses: ./
+        uses: $/
         with:
           working-directory: test/fixtures/dirty
           annotate: "false"
@@ -117,14 +117,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./
+      - uses: $/
         with:
           version: ${{ env.CHECKSUM_VERSION }}
           sha256: ${{ env.CHECKSUM_LINUX }}
           args: ""
       - id: wrong
         continue-on-error: true
-        uses: ./
+        uses: $/
         with:
           version: ${{ env.CHECKSUM_VERSION }}
           sha256: "0000000000000000000000000000000000000000000000000000000000000000"
