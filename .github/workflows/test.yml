@@ -1,0 +1,81 @@
+---
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions: {}
+
+# Cancel superseded runs; pushes to main are left to finish, keeping a result per merged commit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+jobs:
+  # With no version input, the selene line of this repository's own .tool-versions decides.
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - id: selene
+        uses: $/
+        with:
+          args: ""
+      - shell: bash
+        env:
+          RESOLVED: ${{ steps.selene.outputs.version }}
+        run: |
+          want=$(awk '$1 == "selene" { print $2 }' .tool-versions)
+          got=$(selene --version)
+          echo "$got"
+          if [ "$RESOLVED" != "$want" ] || [ "$got" != "selene $want" ]; then
+            echo "::error::.tool-versions pins $want, but $RESOLVED was installed ($got)"
+            exit 1
+          fi
+
+  lint:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      # .tool-versions in working-directory wins over the one at the root.
+      - id: pinned
+        uses: $/
+        with:
+          working-directory: test/fixtures/pinned
+          args: ""
+      - if: steps.pinned.outputs.version != '0.32.0'
+        shell: bash
+        run: echo "::error::test/fixtures/pinned pins 0.32.0" && exit 1
+
+      - uses: $/
+        with:
+          version: "0.33.0"
+          args: test/fixtures/clean
+
+      # Lint errors must fail the step.
+      - id: dirty
+        continue-on-error: true
+        uses: $/
+        with:
+          version: "0.33.0"
+          args: test/fixtures/dirty
+      - if: steps.dirty.outcome != 'failure'
+        shell: bash
+        run: echo "::error::selene found an error in test/fixtures/dirty, but the action passed" && exit 1
