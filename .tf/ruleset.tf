@@ -1,4 +1,8 @@
-# No import block yet: the ruleset does not exist. Once applied, import it by "selene-action:<id>".
+import {
+  id = "selene-action:30007124"
+  to = github_repository_ruleset.default
+}
+
 resource "github_repository_ruleset" "default" {
   name        = "default"
   repository  = github_repository.this.name
