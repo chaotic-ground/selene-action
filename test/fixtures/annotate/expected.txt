@@ -1,2 +1,0 @@
-::warning file=src/main.lua,line=1,col=7,endLine=1,endColumn=13,title=selene(unused_variable)::unused is assigned a value, but never used
-::error file=src/a%2Cb%3Ac.lua,line=3,col=8,endLine=4,endColumn=24,title=selene(undefined_variable)::100%25 wrong:%0Asecond line

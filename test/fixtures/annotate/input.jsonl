@@ -1,3 +1,0 @@
-{"type":"Diagnostic","severity":"Warning","code":"unused_variable","message":"unused is assigned a value, but never used","primary_label":{"filename":"main.lua","span":{"start":6,"start_line":0,"start_column":6,"end":12,"end_line":0,"end_column":12},"message":""},"notes":[],"secondary_labels":[]}
-{"type":"Diagnostic","severity":"Error","code":"undefined_variable","message":"100% wrong:\nsecond line","primary_label":{"filename":"a,b:c.lua","span":{"start":25,"start_line":2,"start_column":7,"end":41,"end_line":3,"end_column":23},"message":""},"notes":[],"secondary_labels":[]}
-{"type":"Summary","errors":1,"warnings":1,"parse_errors":0}
