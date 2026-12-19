@@ -1,0 +1,56 @@
+---
+name: selene
+description: Install selene, at the version the project pins in .tool-versions.
+branding:
+  icon: check-circle
+  color: blue
+
+inputs:
+  version:
+    description: >-
+      Version of selene to install (e.g. "0.33.0"). Leave it unset to take the selene line of
+      .tool-versions in working-directory.
+    required: false
+    default: ""
+  working-directory:
+    description: Directory .tool-versions is read from. Defaults to the workspace.
+    required: false
+    default: "."
+
+outputs:
+  version:
+    description: The version that was installed.
+    value: ${{ steps.install.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        PLATFORM: ${{ runner.os }}/${{ runner.arch }}
+        VERSION: ${{ inputs.version }}
+      run: |  # zizmor: ignore[github-env]
+        version=${VERSION:-$(awk '$1 == "selene" { print $2 }' .tool-versions 2>/dev/null | tr -d '\r')}
+        if [ -z "$version" ]; then
+          echo "::error::no version input and no selene line in .tool-versions"; exit 1
+        fi
+        # selene publishes x86-64 Linux and Windows builds and an arm64 macOS build, nothing else.
+        case "$PLATFORM" in
+          Linux/X64) asset=linux ;; macOS/ARM64) asset=macos ;; Windows/X64) asset=windows ;;
+          *) echo "::error::selene publishes no build for $PLATFORM"; exit 1 ;;
+        esac
+        dir="$RUNNER_TEMP/selene-$version"
+        mkdir -p "$dir"
+        curl -fsSL --retry 3 -o "$dir/selene.zip" \
+          "https://github.com/Kampfkarren/selene/releases/download/$version/selene-$version-$asset.zip"
+        # Windows runners carry 7-Zip but not unzip.
+        if command -v unzip >/dev/null; then
+          unzip -oq "$dir/selene.zip" -d "$dir"
+        else
+          7z x -y -bso0 -o"$dir" "$dir/selene.zip"
+        fi
+        chmod +x "$dir"/selene*
+        echo "$dir" >> "$GITHUB_PATH"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
