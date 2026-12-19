@@ -48,7 +48,7 @@ resource "github_repository_ruleset" "default" {
       required_review_thread_resolution = false
     }
 
-    # Required: every lint job and both title checks
+    # Required: every lint job, both title checks, and every test job on each runner
     # (integration_id 15368 = GitHub Actions app).
     required_status_checks {
       do_not_enforce_on_create             = false
@@ -60,6 +60,9 @@ resource "github_repository_ruleset" "default" {
           "install (macos-latest)",
           "install (ubuntu-latest)",
           "install (windows-latest)",
+          "lint (macos-latest)",
+          "lint (ubuntu-latest)",
+          "lint (windows-latest)",
           "no-long-comments",
           "repository-only",
           "rumdl",

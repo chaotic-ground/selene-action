@@ -1,6 +1,6 @@
 ---
 name: selene
-description: Install selene, at the version the project pins in .tool-versions.
+description: Lint Lua with selene, at the version the project pins in .tool-versions.
 branding:
   icon: check-circle
   color: blue
@@ -12,8 +12,14 @@ inputs:
       .tool-versions in working-directory.
     required: false
     default: ""
+  args:
+    description: >-
+      Arguments passed to selene, split on whitespace. Set it to an empty string to only install
+      selene and put it on PATH for later steps.
+    required: false
+    default: "."
   working-directory:
-    description: Directory .tool-versions is read from. Defaults to the workspace.
+    description: Directory .tool-versions is read from and selene runs in. Defaults to the workspace.
     required: false
     default: "."
 
@@ -54,3 +60,15 @@ runs:
         chmod +x "$dir"/selene*
         echo "$dir" >> "$GITHUB_PATH"
         echo "version=$version" >> "$GITHUB_OUTPUT"
+
+    - if: inputs.args != ''
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        ARGS: ${{ inputs.args }}
+        MATCHER: ${{ github.action_path }}/selene-matcher.json
+      run: |
+        echo "::add-matcher::$MATCHER"
+        set -f  # args is split on whitespace, and its globs are left to selene
+        # shellcheck disable=SC2086
+        selene --color Never $ARGS
