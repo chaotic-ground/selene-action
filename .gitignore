@@ -1,0 +1,13 @@
+# OpenTofu / Terraform
+/.tf/.terraform/
+/.tf/terraform.tfstate
+/.tf/terraform.tfstate.backup
+
+# Lint tools downloaded by CI
+/actionlint
+
+# rumdl
+/.rumdl_cache/
+
+# uv
+/.venv/
