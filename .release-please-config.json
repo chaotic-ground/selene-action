@@ -7,7 +7,7 @@
 			"include-component-in-tag": false,
 			"draft": true,
 			"force-tag-creation": true,
-			"exclude-paths": [".tf", ".github", "updatecli", "test"],
+			"exclude-paths": [".tf", ".github", "test"],
 			"changelog-sections": [
 				{ "type": "feat", "section": "Features" },
 				{ "type": "fix", "section": "Bugfixes" },

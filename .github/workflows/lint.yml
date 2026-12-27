@@ -13,8 +13,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
-# Tool versions live in .tool-versions, where updatecli can bump them: GITHUB_TOKEN may not change a
-# workflow file.
+# Tool versions live in .tool-versions.
 
 jobs:
   actionlint:
