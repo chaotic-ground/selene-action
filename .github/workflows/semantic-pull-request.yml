@@ -70,7 +70,6 @@ jobs:
             LICENSE
             .tf/*
             .github/*
-            updatecli/*
             .??*
             test/*
             pyproject.toml
