@@ -1,7 +1,7 @@
 ---
 name: Updatecli
 
-# The version pins no package manager sees; Dependabot has the rest.
+# The version pins in .tool-versions, which no package manager sees.
 # A pull request opened with GITHUB_TOKEN starts no workflows: close and reopen one to run CI.
 
 on:
